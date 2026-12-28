@@ -19,6 +19,8 @@
 # Build artifacts and directories
 **/build/
 build/
+**/build-s3/
+build-s3/
 *.o
 *.a
 *.out
