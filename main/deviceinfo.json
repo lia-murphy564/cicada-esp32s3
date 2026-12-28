@@ -1,6 +1,15 @@
 {
     "name": "Test Device",
     "version": 1.0,
-    "role": "module",
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "deviceRoleDefault": "norole",
+    "controls": [
+        {
+            "id": "pot_1",
+            "label": "volume",
+            "type": "pot",
+            "pin": -1,
+            "cc": 20
+        }
+    ]
 }

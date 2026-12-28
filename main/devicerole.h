@@ -13,7 +13,7 @@ static volatile bool claimRequested = false;
 static SemaphoreHandle_t claimSignal = nullptr;
 
 // set as true for server, false if client
-static void setRole(bool bServer)
+static void setDeviceRole(bool bServer)
 {
     // ESP_LOGI(deviceRoleNvsNamespace, MACSTR " setRole: %u", MAC2STR(_mac), bServer);
     ESP_LOGI(deviceRoleNvsNamespace, "setRole: %u", bServer);
@@ -26,7 +26,7 @@ static void setRole(bool bServer)
 }
 
 // true if server, false if client
-static bool getRole()
+static bool getDeviceRole()
 {
     nvs_handle_t nvs;
     uint8_t isServer = 0;

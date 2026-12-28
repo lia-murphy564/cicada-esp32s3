@@ -135,8 +135,11 @@ void fakePotTask(void *)
 
 static void serverClaimTask(void *)
 {
+    ESP_LOGI("role", "saved role: %s", getDeviceRole() ? "server" : "client");
+    // boot
     isServer = !waitForServerClaim(2000 + esp_random() % 2000);
     setServerStatusLed(isServer);
+    setDeviceRole(isServer);
     ESP_LOGI("serverClaimTask", "role: %s", isServer ? "server" : "client");
 
     while (true)
@@ -146,15 +149,20 @@ static void serverClaimTask(void *)
             // keep looping while we hear the server, stop when it goes quiet
             while (waitForServerClaim(1000 + esp_random() % 1000)) {}
 
+            // take over as server
             isServer = true;
             setServerStatusLed(isServer);
-            ESP_LOGI("serverClaimTask", "server went quiet, taking over");
+            setDeviceRole(isServer);
+            ESP_LOGI("serverClaim", "server went quiet, taking over");
         }
         serverAnnounce(isServer);
 
+        // stepping down as server
         isServer = !isServer;
         setServerStatusLed(isServer);
-        ESP_LOGI("serverClaimTask", "newer server, stepping down");
+        setDeviceRole(isServer);
+
+        ESP_LOGI("serverClaim", "newer server, stepping down");
     }
 }
 
