@@ -40,8 +40,34 @@ constexpr uint8_t controlCount = sizeof(moduleControls) / sizeof(moduleControls[
 // DeviceServer server(uartSend);
 // DeviceClient client(uartSend, 1, moduleControls, sizeof(moduleControls) / sizeof(moduleControls[0]));
 
-DeviceServer server(espNowSend, usbMidiSend);
-DeviceClient client(espNowSend, 1, moduleControls, sizeof(moduleControls) / sizeof(moduleControls[0]));
+static QueueHandle_t localQueue = nullptr;
+
+struct LocalMsg
+{
+    MsgFrame frame;
+    bool toServer;
+};
+
+static void serverSend(const MsgFrame &frame)
+{
+    espNowSend(frame);
+    LocalMsg msg = { frame, false }; // we are the server
+    xQueueSend(localQueue, &msg, 0);
+}
+
+static void clientSend(const MsgFrame &frame)
+{
+    if (!isServer)
+    {
+        espNowSend(frame);
+        return;
+    }
+    LocalMsg msg = { frame, true }; // sending to server
+    xQueueSend(localQueue, &msg, 0);
+}
+
+DeviceServer server(serverSend, usbMidiSend);
+DeviceClient client(clientSend, 1, moduleControls, sizeof(moduleControls) / sizeof(moduleControls[0]));
 
 template <typename Device>
 void uartTask(void *arg)
@@ -100,7 +126,7 @@ void fakePotTask(void *)
     {
         for (uint8_t i = 0; i < controlCount; i++)
         {
-            if (!isServer) client.sendData(i, values[i]);
+            client.sendData(i, values[i]);
             values[i] = (values[i] + 32 * (i + 1)) % 4096;  // pot 0 slowest, pot 3 fastest
         }
         vTaskDelay(pdMS_TO_TICKS(500));
@@ -164,8 +190,19 @@ void espNowTask(void *)
             else // client
                 client.onFrameReceived(frame, nowMs());
         }
-        if (isServer) server.ping(nowMs());
-        else          client.ping(nowMs());
+
+        LocalMsg msg;
+        while (xQueueReceive(localQueue, &msg, 0) == pdTRUE)
+        {
+            if (!msg.toServer)
+                client.onFrameReceived(msg.frame, nowMs());
+            else if (isServer)
+                server.onFrameReceived(msg.frame, nowMs());
+        }
+
+        if (isServer) 
+            server.ping(nowMs());
+        client.ping(nowMs());
     }
 }
 
@@ -187,6 +224,7 @@ extern "C" void app_main(void)
     espNowInit();
     usbMidiInit();
 
+    localQueue = xQueueCreate(64, sizeof(LocalMsg));
     claimSignal = xSemaphoreCreateBinary();
 
     xTaskCreate(espNowTask, "espnow", 4096, nullptr, 5, nullptr);
