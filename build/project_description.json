@@ -1,7 +1,7 @@
 {
     "version":            "1.3",
     "project_name":       "esp32_cat5",
-    "project_version":    "1",
+    "project_version":    "4bea231-dirty",
     "project_path":       "/Users/liamurphy/Code/ESP32-MIDI/ESP32_cat5",
     "idf_path":           "/Users/liamurphy/.espressif/v6.1/esp-idf",
     "build_dir":          "/Users/liamurphy/Code/ESP32-MIDI/ESP32_cat5/build",

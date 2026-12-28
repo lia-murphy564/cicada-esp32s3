@@ -17,7 +17,7 @@ public:
             : _sender(sender), _moduleType(moduleType), _controls(controls), _controlCount(controlCount)
     {
         esp_read_mac(_mac, ESP_MAC_WIFI_STA);
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient init", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient init", MAC2STR(_mac));
 
     }
 
@@ -30,7 +30,8 @@ public:
         if (frame.type != MsgType::assign && frame.nodeId != _nodeId)
             return;
 
-        _lastHubMs = nowMs;  // the hub is alive
+        if (_state != ClientState::running)
+            _lastHubMs = nowMs;
 
         switch(frame.type)
         {
@@ -43,6 +44,9 @@ public:
             case MsgType::ready:
                 onReady();
                 break;
+            case MsgType::heartbeat:
+                onHeartbeat(frame, nowMs);
+                break;
             default:
                 break;
         }
@@ -50,10 +54,32 @@ public:
     
     void ping(uint32_t nowMs)
     {
-        ESP_LOGD(TAG_CLIENT, "mod " MACSTR " DeviceClient ping", MAC2STR(_mac));
+        ESP_LOGD(TAG_CLIENT, MACSTR " DeviceClient ping", MAC2STR(_mac));
 
-        if (_state == ClientState::announcing && nowMs - _lastSendMs >= _announceDelayMs)
-            sendAnnounce(nowMs);
+        // handshake check
+        if (_state == ClientState::announcing)
+        {
+            if (nowMs - _lastSendMs >= _announceDelayMs)
+                sendAnnounce(nowMs);
+            return;
+        }
+
+        // heartbeat check
+        if (nowMs - _lastHubMs > linkTimeoutMs)
+        {
+            ESP_LOGW(TAG_CLIENT, "hub lost, announcing again");
+            _state = ClientState::announcing;
+            _nodeId = 0;
+            return;
+        }
+
+        // resend heartbeat
+        if (_state == ClientState::running && nowMs - _lastSendMs >= heartbeatMs)
+        {
+            _lastSendMs = nowMs;
+            send(MsgType::heartbeat, _mac, 6);
+        }
+        
     }
 
     void sendData(uint8_t index, uint16_t value)
@@ -79,7 +105,7 @@ public:
 private:
     void onAssign(const MsgFrame &frame, uint32_t nowMs)
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient onAssign", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient onAssign", MAC2STR(_mac));
 
         if (frame.len < 8) return;
         if (memcmp(frame.payload, _mac, 6) != 0) return; // already assigned
@@ -93,7 +119,7 @@ private:
 
     void onConfigRetry(const MsgFrame &frame)
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient onConfigRetry", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient onConfigRetry", MAC2STR(_mac));
 
         if (frame.len < 1 || _state != ClientState::configuring) return;
         
@@ -108,14 +134,22 @@ private:
 
     void onReady()
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient onReady", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient onReady", MAC2STR(_mac));
 
         _state = ClientState::running;
     }
 
+    void onHeartbeat(const MsgFrame &frame, uint32_t nowMs)
+    {
+        // ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient onHeartbeat", MAC2STR(_mac));
+
+        if (frame.len >= 6 && memcmp(frame.payload, _mac, 6) == 0)
+            _lastHubMs = nowMs;
+    }
+
     void sendAnnounce(uint32_t nowMs)
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient sendAnnounce", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient sendAnnounce", MAC2STR(_mac));
 
         uint8_t payload[8];
         memcpy(payload, _mac, 6);
@@ -128,14 +162,14 @@ private:
 
     void sendConfigBegin()
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient sendConfigBegin", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient sendConfigBegin", MAC2STR(_mac));
 
         send(MsgType::configBegin, &_controlCount, 1);
     }
 
     void sendControls(uint8_t first)
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient sendControls", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient sendControls", MAC2STR(_mac));
 
         for (uint8_t i = first; i < _controlCount; i++)
         {
@@ -146,7 +180,7 @@ private:
 
     void send(MsgType type, const uint8_t *payload, uint8_t len)
     {
-        // ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient send", MAC2STR(_mac));
+        // ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient send", MAC2STR(_mac));
 
         if (len > MAX_FRAME_PAYLOAD_SIZE) return;
 
@@ -160,7 +194,7 @@ private:
 
     void reset()
     {
-        ESP_LOGI(TAG_CLIENT, "mod " MACSTR " DeviceClient reset", MAC2STR(_mac));
+        ESP_LOGI(TAG_CLIENT, MACSTR " DeviceClient reset", MAC2STR(_mac));
 
     }
 

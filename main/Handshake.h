@@ -4,6 +4,11 @@
 #include <cstddef>
 
 //util
+uint32_t nowMs()
+{
+    return static_cast<uint32_t>(esp_timer_get_time() / 1000);
+}
+
 // Bitmask with the low `count` bits set. Special-cased because 1u << 32 is undefined.
 inline uint32_t allBits(uint8_t count)
 {
@@ -23,6 +28,9 @@ static constexpr uint8_t MAX_FRAME_PAYLOAD_SIZE = 8;
 constexpr size_t maxRawFrame  = 2 + MAX_FRAME_PAYLOAD_SIZE;  // type, nodeId, payload, crc = 11
 constexpr size_t maxCobsFrame = maxRawFrame + 1;
 
+constexpr uint32_t heartbeatMs = 250;
+constexpr uint32_t linkTimeoutMs = heartbeatMs * 4;
+
 enum class ComProtocol : uint8_t { canBus, espNow, uart };
 
 struct ControlDesc
@@ -34,6 +42,9 @@ struct ControlDesc
 };
 
 enum class MsgType : uint8_t {
+    // pre-registration
+    serverClaim,
+
     // registration
     announce, // module -> hub
     assign, // hub -> module

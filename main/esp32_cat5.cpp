@@ -10,6 +10,7 @@
 #include "esp_mac.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_random.h"
 
 #include "MidiMessage.h"
 #include "Device.h"
@@ -20,34 +21,18 @@
 #include "Can.h"
 #include "ESPNow.h"
 #include "UsbMidi.h"
+#include "devicerole.h"
 
 constexpr uint32_t pingIntervalMs = 50;
 constexpr TickType_t readTimeoutTicks = pdMS_TO_TICKS(10) > 0 ? pdMS_TO_TICKS(10) : 1;
 
 static constexpr const char *TAG_MAIN = "MAIN";
 
-uint32_t nowMs()
-{
-    return static_cast<uint32_t>(esp_timer_get_time() / 1000);
-}
 
 const ControlDesc moduleControls[] = {
     {0, 0, 20},  // pot
-    {0, 0, 21},  // pot
-    {0, 0, 22},
-    {0, 0, 23},
-    {0, 0, 24},
-    {0, 0, 25},
-    {0, 0, 26},
-    {0, 0, 27},
-    {0, 0, 28},
-    {0, 0, 29},
-    {0, 0, 30},
-    {0, 0, 31},
-    {0, 0, 32},
-    {0, 0, 33},
-    {0, 0, 34},
-    {0, 0, 35},
+    // {0, 0, 21},  // pot
+    // {0, 0, 22},
 };
 
 constexpr uint8_t controlCount = sizeof(moduleControls) / sizeof(moduleControls[0]);
@@ -93,46 +78,19 @@ void canTask(void *)
     }
 }
 
-// void espNowTask(void *)
+// template <typename Device>
+// void espNowTask(void *arg)
 // {
-//     uint8_t mac[6];
-//     ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_STA));
-
-//     EspNowMsg out = { mac[5], 0 };
-//     printf("id: %u\n", out.id);
-
-//     TickType_t lastSendTick = 0;
+//     Device &device = *static_cast<Device *>(arg);
 
 //     while (true)
 //     {
-//         EspNowMsg in;
-
-//         if (xQueueReceive(espNowQueue, &in, pdMS_TO_TICKS(10)) == pdTRUE)
-//             printf("rx from %u: %u\n", in.id, in.value);
-
-//         // Send every 500 ms
-//         if (xTaskGetTickCount() - lastSendTick >= pdMS_TO_TICKS(500))
-//         {
-//             lastSendTick = xTaskGetTickCount();
-//             if (espNowSend(out)) printf("tx %u\n", out.value++);
-//             else                 printf("send failed\n");
-//         }
+//         MsgFrame frame;
+//         if (espNowReceive(frame, pdMS_TO_TICKS(10)))
+//             device.onFrameReceived(frame, nowMs());
+//         device.ping(nowMs());
 //     }
 // }
-
-template <typename Device>
-void espNowTask(void *arg)
-{
-    Device &device = *static_cast<Device *>(arg);
-
-    while (true)
-    {
-        MsgFrame frame;
-        if (espNowReceive(frame, pdMS_TO_TICKS(10)))
-            device.onFrameReceived(frame, nowMs());
-        device.ping(nowMs());
-    }
-}
 
 void fakePotTask(void *)
 {
@@ -142,13 +100,74 @@ void fakePotTask(void *)
     {
         for (uint8_t i = 0; i < controlCount; i++)
         {
-            client.sendData(i, values[i]);
+            if (!isServer) client.sendData(i, values[i]);
             values[i] = (values[i] + 32 * (i + 1)) % 4096;  // pot 0 slowest, pot 3 fastest
         }
-        vTaskDelay(pdMS_TO_TICKS(100));
+        vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
 
+static void serverClaimTask(void *)
+{
+    isServer = !waitForServerClaim(2000 + esp_random() % 2000);
+    setServerStatusLed(isServer);
+    ESP_LOGI("serverClaimTask", "role: %s", isServer ? "server" : "client");
+
+    while (true)
+    {
+        if (!isServer)
+        {
+            // keep looping while we hear the server, stop when it goes quiet
+            while (waitForServerClaim(1000 + esp_random() % 1000)) {}
+
+            isServer = true;
+            setServerStatusLed(isServer);
+            ESP_LOGI("serverClaimTask", "server went quiet, taking over");
+        }
+        serverAnnounce(isServer);
+
+        isServer = !isServer;
+        setServerStatusLed(isServer);
+        ESP_LOGI("serverClaimTask", "newer server, stepping down");
+    }
+}
+
+constexpr gpio_num_t claimButtonPin = GPIO_NUM_0;
+
+static void buttonTask(void *)
+{
+    gpio_set_direction(claimButtonPin, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(claimButtonPin, GPIO_PULLUP_ONLY);
+
+    int held = 0;
+    while (true)
+    {
+        // pressed = 0. Held for ~50 ms = a real press
+        held = gpio_get_level(claimButtonPin) == 0 ? held + 1 : 0;
+        if (held == 5)
+            claimRequested = true;
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+void espNowTask(void *)
+{
+    while (true)
+    {
+        MsgFrame frame;
+        if (espNowReceive(frame, pdMS_TO_TICKS(10)))
+        {
+            if (frame.type == MsgType::serverClaim)
+                xSemaphoreGive(claimSignal);
+            else if (isServer)
+                server.onFrameReceived(frame, nowMs());
+            else // client
+                client.onFrameReceived(frame, nowMs());
+        }
+        if (isServer) server.ping(nowMs());
+        else          client.ping(nowMs());
+    }
+}
 
 extern "C" void app_main(void)
 {
@@ -160,13 +179,27 @@ extern "C" void app_main(void)
     // xTaskCreate(uartTask<DeviceServer>, "server", 4096, &server, 5, nullptr);
     // xTaskCreate(uartTask<DeviceClient>, "client", 4096, &client, 5, nullptr);
 
-    espNowInit();
 
-    // usbMidiInit();
     // xTaskCreate(espNowTask<DeviceServer>, "server", 4096, &server, 5, nullptr);
 
-    xTaskCreate(espNowTask<DeviceClient>, "client", 4096, &client, 5, nullptr);
+    vTaskDelay(pdMS_TO_TICKS(100));
+
+    espNowInit();
+    usbMidiInit();
+
+    claimSignal = xSemaphoreCreateBinary();
+
+    xTaskCreate(espNowTask, "espnow", 4096, nullptr, 5, nullptr);
+    xTaskCreate(serverClaimTask, "serverClaim", 4096, nullptr, 3, nullptr);
+    xTaskCreate(buttonTask, "button", 2048, nullptr, 2, nullptr);
+
+
+
+
+
+    // xTaskCreate(espNowTask<DeviceClient>, "client", 4096, &client, 5, nullptr);
     xTaskCreate(fakePotTask, "fakePot", 4096, nullptr, 4, nullptr);
+
 }
 
 

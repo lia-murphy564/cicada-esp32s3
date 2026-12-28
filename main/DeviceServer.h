@@ -38,7 +38,7 @@ public:
     explicit DeviceServer(SendFrame sender, SendMidi midiSender) : _sender(sender), _midiSender(midiSender)
     {
         esp_read_mac(_mac, ESP_MAC_WIFI_STA);
-        ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer init", MAC2STR(_mac));
+        ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer init", MAC2STR(_mac));
     }
 
     void onFrameReceived(const MsgFrame &frame, uint32_t nowMs)
@@ -58,6 +58,9 @@ public:
             case MsgType::data:
                 onData(frame);
                 break;
+            case MsgType::heartbeat:
+                onHeartbeat(frame, nowMs);
+                break;
             default: 
                 break;
         }
@@ -65,11 +68,32 @@ public:
 
     void ping(uint32_t nowMs)
     {
-        ESP_LOGD(TAG_SERVER, "hub " MACSTR " DeviceServer ping", MAC2STR(_mac));
+        ESP_LOGD(TAG_SERVER, MACSTR " DeviceServer ping", MAC2STR(_mac));
+
+        bool heartbeat = nowMs - _lastHeartbeatMs >= heartbeatMs;
+        if (heartbeat)
+            _lastHeartbeatMs = nowMs;
+
+        // heartbeat check
+        for (ModuleSlot &slot : _slots)
+        {
+            if (slot.state != SlotState::running) continue;
+
+            if (nowMs - slot.lastProgressMs > linkTimeoutMs)
+            {
+                ESP_LOGW(TAG_SERVER, "node %u lost", slot.nodeId);
+                slot.state = SlotState::parked;  // keeps its MAC, so it gets the same node back
+            }
+            else if (heartbeat)
+                send(MsgType::heartbeat, slot.nodeId, slot.mac, 6);
+        }
+
+        // handshake check
         for (ModuleSlot &slot : _slots)
         {
             if (slot.state != SlotState::assigned && slot.state != SlotState::configuring)
                 continue;
+
             if (nowMs - slot.lastProgressMs < configTimeoutMs)
                 continue;
 
@@ -90,7 +114,7 @@ public:
 private:
     void onAnnounce(const MsgFrame &frame, uint32_t nowMs)
     {
-        ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer onAnnounce", MAC2STR(_mac));
+        ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer onAnnounce", MAC2STR(_mac));
 
         if (frame.len < 8) return;
 
@@ -119,7 +143,7 @@ private:
 
     void onConfigBegin(const MsgFrame &frame, uint32_t nowMs)
     {
-        ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer onConfigBegin", MAC2STR(_mac));
+        ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer onConfigBegin", MAC2STR(_mac));
 
         ModuleSlot *slot = findByNode(frame.nodeId);
         if (!slot || frame.len < 1) return;
@@ -146,7 +170,7 @@ private:
 
     void onControl(const MsgFrame &frame, uint32_t nowMs)
     {
-        ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer onControl", MAC2STR(_mac));
+        ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer onControl", MAC2STR(_mac));
 
         ModuleSlot *slot = findByNode(frame.nodeId);
 
@@ -198,9 +222,18 @@ private:
         _midiSender(status, cc, value);
     }
 
+    void onHeartbeat(const MsgFrame &frame, uint32_t nowMs)
+    {
+        // ESP_LOGD(TAG_SERVER, MACSTR " DeviceServer onHeartbeat", MAC2STR(_mac));
+
+        ModuleSlot *slot = findByNode(frame.nodeId);
+        if (slot && frame.len >= 6 && memcmp(frame.payload, slot->mac, 6) == 0)
+            slot->lastProgressMs = nowMs;
+    }
+
     void finalize(ModuleSlot &slot)
     {
-        ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer finalize", MAC2STR(_mac));
+        ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer finalize", MAC2STR(_mac));
 
           // TODO: CC conflict handling. For now take what the module asked for.
         for (uint8_t i = 0; i < slot.controlCount; i++)
@@ -213,7 +246,7 @@ private:
 
     ModuleSlot *allocate(const uint8_t *mac)
     {
-        ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer allocate", MAC2STR(_mac));
+        ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer allocate", MAC2STR(_mac));
 
         for (uint8_t i = 0; i < maxModules; i++)
         {
@@ -231,7 +264,7 @@ private:
 
     ModuleSlot *findByMac(const uint8_t *mac)
     {
-        // ESP_LOGI(TAG, "hub " MACSTR " DeviceServer findByMac", MAC2STR(_mac));
+        // ESP_LOGI(TAG, MACSTR " DeviceServer findByMac", MAC2STR(_mac));
         for (ModuleSlot &slot : _slots)
         {
             if (slot.state != SlotState::free && memcmp(slot.mac, mac, 6) == 0)
@@ -242,7 +275,7 @@ private:
 
     ModuleSlot *findByNode(uint8_t nodeId)
     {
-        // ESP_LOGI(TAG, "hub " MACSTR " DeviceServer findByNode", MAC2STR(_mac));
+        // ESP_LOGI(TAG, MACSTR " DeviceServer findByNode", MAC2STR(_mac));
         if (nodeId == 0 || nodeId > maxModules)
             return nullptr;
         ModuleSlot &slot = _slots[nodeId - 1];
@@ -251,7 +284,7 @@ private:
 
     void send(MsgType type, uint8_t nodeId, const uint8_t *payload, uint8_t len)
     {
-        // ESP_LOGI(TAG_SERVER, "hub " MACSTR " DeviceServer send", MAC2STR(_mac));
+        // ESP_LOGI(TAG_SERVER, MACSTR " DeviceServer send", MAC2STR(_mac));
 
         if (len > MAX_FRAME_PAYLOAD_SIZE) return;
 
@@ -269,6 +302,7 @@ private:
     SendFrame _sender;
     SendMidi _midiSender;
     uint8_t _mac[6] {};
+    uint32_t _lastHeartbeatMs = 0;
 };
 
 // class DeviceServer

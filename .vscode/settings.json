@@ -1,6 +1,6 @@
 {
     "idf.currentSetup": "/Users/liamurphy/.espressif/v6.1/esp-idf",
-    "idf.port": "/dev/tty.usbmodem5CE52135951",
+    "idf.port": "/dev/tty.usbmodem5CE41065901",
     "C_Cpp.errorSquiggles": "enabled",
     "idf.flashType": "UART",
     "idf.customExtraVars": {
