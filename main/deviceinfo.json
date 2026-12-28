@@ -1,0 +1,6 @@
+{
+    "name": "Test Device",
+    "version": 1.0,
+    "role": "module",
+    "logLevel": "debug"
+}

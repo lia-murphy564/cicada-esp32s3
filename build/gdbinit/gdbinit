@@ -1,0 +1,2 @@
+source /Users/liamurphy/Code/ESP32-MIDI/ESP32_cat5/build/gdbinit/symbols
+source /Users/liamurphy/Code/ESP32-MIDI/ESP32_cat5/build/gdbinit/connect

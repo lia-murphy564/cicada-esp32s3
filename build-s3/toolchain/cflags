@@ -1,0 +1,5 @@
+-mlongcalls
+-fno-builtin-memcpy
+-fno-builtin-memset
+-fno-builtin-bzero
+"-specs=/Users/liamurphy/Code/ESP32-MIDI/ESP32_cat5/build-s3/specs/picolibc.specs"

@@ -1,0 +1,17 @@
+{
+  "configurations": [
+    {
+      "name": "ESP32",
+      "compileCommands": "${workspaceFolder}/build/compile_commands.json",
+      "compilerPath": "",
+      "cppStandard": "gnu++17"
+    },
+    {
+      "name": "ESP32-S3",
+      "compileCommands": "${workspaceFolder}/build-s3/compile_commands.json",
+      "compilerPath": "${userHome}/.espressif/tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/bin/xtensa-esp32s3-elf-g++",
+      "cppStandard": "gnu++17"
+    }
+  ],
+  "version": 4
+}
