@@ -15,4 +15,7 @@ dependencies:
   #   # All dependencies of `main` are public by default.
   #   public: true
   espressif/cjson: ^1.7.19
-  espressif/esp_tinyusb: '*'
+  espressif/esp_tinyusb:
+    version: '*'
+    rules:
+      - if: "target == esp32s3"

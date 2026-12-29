@@ -23,6 +23,13 @@ inline uint8_t firstMissing(uint32_t received, uint8_t count)
     return 0xFF;
 }
 
+constexpr uint8_t maxModules = 16;
+constexpr uint8_t maxControls = 32;
+constexpr uint8_t protocolVersionMajor = 1;
+constexpr uint32_t configTimeoutMs = 200;
+constexpr uint8_t configMaxRetries = 3;
+constexpr uint32_t statusMs = 50;
+
 static constexpr uint8_t MAX_FRAME_PAYLOAD_SIZE = 8;
 
 // TODO(crc8): add + 1 for the trailing crc byte
@@ -40,6 +47,7 @@ struct ControlDesc
     uint8_t flags     = 0;
     uint8_t defaultCc = 0;  // what the module asked for
     uint8_t cc        = 0;  // what the hub assigned
+    uint8_t value     = 0;
 };
 
 enum class MsgType : uint8_t {
@@ -58,6 +66,7 @@ enum class MsgType : uint8_t {
     data, // module -> hub
     feedback, // hub -> module
     heartbeat, // both
+    status,
 
     invalid = 0xFF
 };

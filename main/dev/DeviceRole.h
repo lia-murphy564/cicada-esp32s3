@@ -89,7 +89,10 @@ static void serverAnnounce(bool isServer)
 
         // Listen for 250 ms. Another server? Step down, unless we only just took over
         if (waitForServerClaim(250) && nowMs() - startMs > 1000)
-            esp_restart();
+        {
+            return;
+            // esp_restart();
+        }
 	}
 }
 

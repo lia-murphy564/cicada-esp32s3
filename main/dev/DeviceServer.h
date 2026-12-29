@@ -10,12 +10,6 @@ using SendMidi = void (*)(uint8_t status, uint8_t data1, uint8_t data2);
 
 static constexpr const char *TAG_SERVER = "DeviceServer";
 
-constexpr uint8_t maxModules = 16;
-constexpr uint8_t maxControls = 32;
-constexpr uint8_t protocolVersionMajor = 1;
-constexpr uint32_t configTimeoutMs = 200;
-constexpr uint8_t configMaxRetries = 3;
-
 enum class SlotState : uint8_t { free, assigned, configuring, running, parked };
 
 struct ModuleSlot
@@ -87,6 +81,12 @@ public:
             else if (heartbeat)
                 send(MsgType::heartbeat, slot.nodeId, slot.mac, 6);
         }
+
+        // if (nowMs - _lastStatusMs >= statusMs)
+        // {
+        //     _lastStatusMs = nowMs;
+        //     sendNextStatus();
+        // }
 
         // handshake check
         for (ModuleSlot &slot : _slots)
@@ -303,6 +303,9 @@ private:
     SendMidi _midiSender;
     uint8_t _mac[6] {};
     uint32_t _lastHeartbeatMs = 0;
+    uint32_t _lastStatusMs = 0;
+    uint8_t _statusSlot = 0;
+    uint8_t _statusControl = 0;
 };
 
 // class DeviceServer

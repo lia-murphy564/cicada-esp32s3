@@ -2,8 +2,14 @@
 #pragma once
 
 #include "esp_err.h"
+#include "sdkconfig.h"
+
+#if CONFIG_IDF_TARGET_ESP32S3
 #include "tinyusb.h"
 #include "tinyusb_default_config.h"
+#endif
+
+#if CONFIG_IDF_TARGET_ESP32S3
 
 // USB MIDI always needs two interfaces: audio control + MIDI streaming
 enum { itfMidi, itfMidiStreaming, itfCount };
@@ -39,3 +45,10 @@ static void usbMidiSend(uint8_t status, uint8_t data1, uint8_t data2)
     uint8_t msg[] = {status, data1, data2};
     tud_midi_stream_write(0, msg, sizeof(msg));
 }
+
+#else // CONFIG_IDF_TARGET_ESP32
+
+static void usbMidiInit() {}
+static void usbMidiSend(uint8_t, uint8_t, uint8_t) {}
+
+#endif

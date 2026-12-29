@@ -1,10 +1,10 @@
 {
     "idf.currentSetup": "/Users/liamurphy/.espressif/v6.1/esp-idf",
-    "idf.port": "/dev/tty.usbmodem5CE41065901",
+    "idf.port": "/dev/tty.usbserial-0001",
     "C_Cpp.errorSquiggles": "enabled",
     "idf.flashType": "UART",
     "idf.customExtraVars": {
-        "IDF_TARGET": "esp32s3"
+        "IDF_TARGET": "esp32"
     },
     "clangd.path": "/Users/liamurphy/.espressif/tools/esp-clangd/esp-21.1.3_20260408/esp-clangd/bin/clangd",
     "clangd.arguments": [
