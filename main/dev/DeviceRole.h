@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "driver/gpio.h"
 #include "freertos/semphr.h"
+#include "com/ESPNowCom.h"
 
 static const char *deviceRoleNvsNamespace = "devinfo";
 

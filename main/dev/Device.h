@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <cstring>
 #include "cJSON.h"
+#include "Handshake.h"
+#include "com/ESPNowCom.h"
+#include "DeviceRole.h"
 
 // for testing with embeded file
 extern const char deviceInfoJson[] asm("_binary_deviceinfo_json_start");
@@ -54,3 +57,29 @@ void loadDeviceInfo(DeviceInfo &out, const char *path)
 
     cJSON_Delete(root);
 };
+
+static QueueHandle_t localQueue = nullptr;
+
+struct LocalMsg
+{
+    MsgFrame frame;
+    bool toServer;
+};
+
+static void serverSend(const MsgFrame &frame)
+{
+    espNowSend(frame);
+    LocalMsg msg = { frame, false }; // we are the server
+    xQueueSend(localQueue, &msg, 0);
+}
+
+static void clientSend(const MsgFrame &frame)
+{
+    if (!isServer)
+    {
+        espNowSend(frame);
+        return;
+    }
+    LocalMsg msg = { frame, true }; // sending to server
+    xQueueSend(localQueue, &msg, 0);
+}

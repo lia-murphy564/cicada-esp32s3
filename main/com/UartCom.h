@@ -7,7 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "Handshake.h"
+#include "dev/Handshake.h"
 
 constexpr uart_port_t PORT = UART_NUM_1;
 constexpr int TX_PIN = 17;

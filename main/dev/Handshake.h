@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <cstddef>
+#include "esp_timer.h"
 
 //util
 uint32_t nowMs()
