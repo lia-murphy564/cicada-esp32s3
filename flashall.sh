@@ -3,7 +3,7 @@
 # Finds every ESP32 UART port and flashes them all together
 
 # 10C4 = CP210x chips, 1A86 = CH340/CH343 chips
-ports=$(python -m serial.tools.list_ports -q "VID:PID=(10C4|1A86)")
+ports=$(python -m serial.tools.list_ports -q "VID:PID=(10C4|1A86:55D3)")
 [ -z "$ports" ] && echo "no ESP boards found" && exit 1
 
 echo "flashing:" $ports

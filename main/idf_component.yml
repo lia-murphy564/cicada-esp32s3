@@ -19,3 +19,5 @@ dependencies:
     version: '*'
     rules:
       - if: "target == esp32s3"
+  LovyanGFX:
+    path: ../../LovyanGFX

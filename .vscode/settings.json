@@ -1,10 +1,10 @@
 {
     "idf.currentSetup": "/Users/liamurphy/.espressif/v6.1/esp-idf",
-    "idf.port": "/dev/tty.usbserial-0001",
+    "idf.port": "/dev/tty.usbmodem5CE52135951",
     "C_Cpp.errorSquiggles": "enabled",
     "idf.flashType": "UART",
     "idf.customExtraVars": {
-        "IDF_TARGET": "esp32"
+        "IDF_TARGET": "esp32s3"
     },
     "clangd.path": "/Users/liamurphy/.espressif/tools/esp-clangd/esp-21.1.3_20260408/esp-clangd/bin/clangd",
     "clangd.arguments": [
@@ -13,6 +13,6 @@
       "--compile-commands-dir=/Users/liamurphy/Code/ESP32-MIDI/ESP32_cat5/build"
     ],
     "idf.openOcdConfigs": [
-        "board/esp32s3-builtin.cfg"
+        "board/esp32-wrover-kit-3.3v.cfg"
     ]
 }
